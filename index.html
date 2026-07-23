@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ff69b4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Corrida Maluca">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Corrida Maluca até a Loja de Doces</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+  body {
+    background: linear-gradient(135deg, #ffb6d9, #ffd6f0, #b6f0ff);
+    font-family: 'Comic Sans MS', 'Trebuchet MS', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    color: #4a2b5c;
+  }
+  #game-wrapper {
+    background: #fff8fc;
+    border: 6px solid #ff69b4;
+    border-radius: 20px;
+    padding: 16px;
+    box-shadow: 0 10px 40px rgba(255,105,180,0.4);
+    width: 100%;
+    max-width: 720px;
+    max-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  h1 {
+    text-align: center;
+    color: #ff1493;
+    text-shadow: 2px 2px 0 #fff, 4px 4px 0 rgba(0,0,0,0.1);
+    margin-bottom: 10px;
+    font-size: clamp(18px, 3vw, 26px);
+  }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-weight: bold;
+    font-size: clamp(12px, 2vw, 16px);
+    background: #fff0f8;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 2px dashed #ff69b4;
+  }
+  #fuel-bar {
+    width: 100%;
+    height: 14px;
+    background: #eee;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 8px;
+    border: 2px solid #ff69b4;
+    flex-shrink: 0;
+  }
+  #fuel-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #ff4444, #ffcc00, #44dd44);
+    transition: width 0.2s;
+    width: 100%;
+  }
+  #canvas-container {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas#game {
+    background: #6b7c3a;
+    border-radius: 10px;
+    max-width: 100%;
+    max-height: 100%;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+  /* Controles touch */
+  #touch-controls {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 15px;
+  }
+  .touch-side {
+    display: flex;
+    gap: 10px;
+    pointer-events: auto;
+  }
+  .touch-btn {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: rgba(255, 105, 180, 0.7);
+    border: 3px solid #fff;
+    color: white;
+    font-size: 32px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    touch-action: none;
+    transition: transform 0.05s;
+  }
+  .touch-btn:active, .touch-btn.pressed {
+    transform: scale(0.9);
+    background: rgba(255, 20, 147, 0.9);
+  }
+  #menu, #gameover, #victory {
+    text-align: center;
+    overflow-y: auto;
+    padding: 10px;
+  }
+  .char-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin: 15px 0;
+  }
+  @media (min-width: 600px) {
+    .char-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  .char-card {
+    background: #fff0f8;
+    border: 3px solid #ff69b4;
+    border-radius: 12px;
+    padding: 10px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .char-card:active {
+    transform: scale(0.96);
+    background: #ffd6ee;
+  }
+  .char-card canvas {
+    background: transparent;
+    width: 80px;
+    height: 80px;
+    margin: 0 auto;
+    display: block;
+  }
+  .char-name {
+    font-weight: bold;
+    margin: 6px 0 3px;
+    color: #ff1493;
+    font-size: 14px;
+  }
+  .char-ability {
+    font-size: 11px;
+    color: #666;
+  }
+  button {
+    background: #ff69b4;
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    font-size: 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: bold;
+    font-family: inherit;
+    margin-top: 10px;
+    box-shadow: 0 4px 0 #d1478a;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #d1478a; }
+  .controls-hint {
+    text-align: center;
+    font-size: 12px;
+    color: #888;
+    margin-top: 6px;
+  }
+  .hidden { display: none !important; }
+  #install-btn {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    background: #27ae60;
+    box-shadow: 0 4px 0 #1e8449;
+    padding: 8px 16px;
+    font-size: 14px;
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+<button id="install-btn" class="hidden">📲 Instalar</button>
+
+<div id="game-wrapper">
+  <h1>🏍️ Corrida Maluca até a Loja de Doces 🍭</h1>
+
+  <div id="menu">
+    <p>Escolha seu piloto:</p>
+    <div class="char-grid" id="char-grid"></div>
+    <div class="controls-hint">Toque nos botões na tela ou use as setas do teclado</div>
+  </div>
+
+  <div id="game-ui" class="hidden" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+    <div id="hud">
+      <div>👤 <span id="hud-name">-</span></div>
+      <div>🍬 <span id="hud-score">0</span></div>
+      <div>📏 <span id="hud-dist">0</span>m</div>
+    </div>
+    <div id="fuel-bar"><div id="fuel-fill"></div></div>
+    <div id="canvas-container">
+      <canvas id="game" width="400" height="600"></canvas>
+      <div id="touch-controls">
+        <div class="touch-side">
+          <div class="touch-btn" data-key="ArrowLeft">◀</div>
+          <div class="touch-btn" data-key="ArrowRight">▶</div>
+        </div>
+        <div class="touch-side">
+          <div class="touch-btn" data-key="ArrowDown">⏸</div>
+          <div class="touch-btn" data-key="ArrowUp">▲</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="gameover" class="hidden">
+    <h2 style="color:#c0392b;">💥 Ops! Acabou o combustível ou você bateu!</h2>
+    <p>Doces coletados: <span id="final-score">0</span></p>
+    <p>Distância: <span id="final-dist">0</span>m</p>
+    <button onclick="location.reload()">🔄 Tentar de novo</button>
+  </div>
+
+  <div id="victory" class="hidden">
+    <h2 style="color:#27ae60;">🎉 Você chegou na Loja de Doces! 🍭🍫🍬</h2>
+    <p>Doces coletados: <span id="win-score">0</span></p>
+    <p><span id="win-name">-</span> venceu a Corrida Maluca!</p>
+    <button onclick="location.reload()">🏁 Jogar de novo</button>
+  </div>
+</div>
+
+<script>
+// ========== PWA ==========
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+let deferredPrompt;
+const installBtn = document.getElementById('install-btn');
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.classList.remove('hidden');
+});
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installBtn.classList.add('hidden');
+});
+window.addEventListener('appinstalled', () => installBtn.classList.add('hidden'));
+
+// ========== PERSONAGENS ==========
+const characters = [
+  { id:'pompom', name:'Pompom Pudim', ability:'Turbo (+20% velocidade)',
+    speedMul:1.20, gripMul:1.0, candyMul:1.0,
+    colors:{ body:'#f5d76e', bodyDark:'#a67c2e', wheel:'#c68e17', wheelDetail:'#fff5cc' } },
+  { id:'apple', name:'Apple Kitty', ability:'Curvas rápidas',
+    speedMul:1.0, gripMul:1.5, candyMul:1.0,
+    colors:{ body:'#e74c3c', bodyDark:'#8b2a1f', wheel:'#ffffff', wheelDetail:'#ffb6d9' } },
+  { id:'sorvetudo', name:'Sorvetudo', ability:'Não escorrega em poças',
+    speedMul:1.0, gripMul:1.0, candyMul:1.0, iceProof:true,
+    colors:{ body:'#7ec8e3', bodyDark:'#3d6b82', wheel:'#fffacd', wheelDetail:'#ff69b4' } },
+  { id:'bombom', name:'Marrom Bombom', ability:'Doces em dobro (2x)',
+    speedMul:1.0, gripMul:1.0, candyMul:2.0,
+    colors:{ body:'#5d3317', bodyDark:'#2b1608', wheel:'#8b4513', wheelDetail:'#ffffff' } }
+];
+
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    this.beginPath();
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+  };
+}
+
+function drawBike(ctx, x, y, colors, scale = 1, angle = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(0, 22, 18, 6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = colors.wheel;
+  ctx.beginPath(); ctx.arc(0, 18, 9, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = colors.wheelDetail;
+  ctx.beginPath(); ctx.arc(0, 18, 4, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = colors.body;
+  ctx.beginPath(); ctx.roundRect(-10, -12, 20, 28, 6); ctx.fill();
+  ctx.strokeStyle = colors.bodyDark; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(-7, -8, 4, 18);
+  ctx.fillStyle = colors.bodyDark; ctx.fillRect(-12, -14, 24, 4);
+  ctx.fillStyle = colors.wheel;
+  ctx.beginPath(); ctx.arc(0, -18, 8, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = colors.wheelDetail;
+  ctx.beginPath(); ctx.arc(0, -18, 3.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffddc1';
+  ctx.beginPath(); ctx.arc(0, -2, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = colors.bodyDark;
+  ctx.beginPath(); ctx.arc(0, -3, 5.5, Math.PI, 0); ctx.fill();
+  ctx.restore();
+}
+
+// ========== MENU ==========
+const grid = document.getElementById('char-grid');
+characters.forEach(c => {
+  const card = document.createElement('div');
+  card.className = 'char-card';
+  card.innerHTML = `
+    <canvas width="80" height="80"></canvas>
+    <div class="char-name">${c.name}</div>
+    <div class="char-ability">${c.ability}</div>`;
+  card.onclick = () => startGame(c);
+  grid.appendChild(card);
+  drawBike(card.querySelector('canvas').getContext('2d'), 40, 40, c.colors, 1.5);
+});
+
+// ========== JOGO ==========
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+let game = null;
+
+function startGame(character) {
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('game-ui').classList.remove('hidden');
+  document.getElementById('hud-name').textContent = character.name;
+
+  game = {
+    character, playerX: W/2, playerY: H-80,
+    speed: 2, maxSpeed: 6 * character.speedMul,
+    fuel: 100, score: 0, distance: 0, totalDistance: 2500,
+    keys: {}, obstacles: [], candies: [], puddles: [], fuelCans: [],
+    roadOffset: 0, spinTimer: 0, running: true
+  };
+  window.addEventListener('keydown', keyDown);
+  window.addEventListener('keyup', keyUp);
+  requestAnimationFrame(loop);
+}
+
+function keyDown(e) {
+  if (!game) return;
+  game.keys[e.key] = true;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+}
+function keyUp(e) { if (game) game.keys[e.key] = false; }
+
+// Controles touch
+document.querySelectorAll('.touch-btn').forEach(btn => {
+  const key = btn.dataset.key;
+  const press = (e) => { e.preventDefault(); if (game) game.keys[key] = true; btn.classList.add('pressed'); };
+  const release = (e) => { e.preventDefault(); if (game) game.keys[key] = false; btn.classList.remove('pressed'); };
+  btn.addEventListener('touchstart', press, {passive:false});
+  btn.addEventListener('touchend', release, {passive:false});
+  btn.addEventListener('touchcancel', release, {passive:false});
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('mouseup', release);
+  btn.addEventListener('mouseleave', release);
+});
+
+function spawnStuff() {
+  const rnd = Math.random();
+  const laneX = 60 + Math.random() * (W - 120);
+  if (rnd < 0.35) game.obstacles.push({ x: laneX, y: -30, type: ['cone','hole','rock'][Math.floor(Math.random()*3)] });
+  else if (rnd < 0.75) game.candies.push({ x: laneX, y: -20, type: Math.floor(Math.random()*4) });
+  else if (rnd < 0.90) game.puddles.push({ x: laneX, y: -30 });
+  else game.fuelCans.push({ x: laneX, y: -20 });
+}
+
+let spawnTimer = 0;
+function loop() {
+  if (!game || !game.running) return;
+  update(); draw();
+  requestAnimationFrame(loop);
+}
+
+function update() {
+  const g = game;
+  if (g.spinTimer > 0) {
+    g.spinTimer--;
+    g.playerX += Math.sin(g.spinTimer * 0.3) * 3;
+  } else {
+    const turnSpeed = 4 * g.character.gripMul;
+    if (g.keys['ArrowLeft']) g.playerX -= turnSpeed;
+    if (g.keys['ArrowRight']) g.playerX += turnSpeed;
+    if (g.keys['ArrowUp']) g.speed = Math.min(g.maxSpeed, g.speed + 0.1);
+    else g.speed = Math.max(1.5, g.speed - 0.03);
+    if (g.keys['ArrowDown']) g.speed = Math.max(0.5, g.speed - 0.15);
+  }
+  g.playerX = Math.max(40, Math.min(W - 40, g.playerX));
+  g.roadOffset = (g.roadOffset + g.speed) % 40;
+  g.distance += g.speed * 0.5;
+  g.fuel -= 0.08 + g.speed * 0.015;
+
+  spawnTimer -= g.speed;
+  if (spawnTimer <= 0) { spawnStuff(); spawnTimer = 25 + Math.random() * 20; }
+
+  const move = arr => arr.forEach(o => o.y += g.speed);
+  move(g.obstacles); move(g.candies); move(g.puddles); move(g.fuelCans);
+  const filt = arr => arr.filter(o => o.y < H + 40);
+  g.obstacles = filt(g.obstacles); g.candies = filt(g.candies);
+  g.puddles = filt(g.puddles); g.fuelCans = filt(g.fuelCans);
+
+  const px = g.playerX, py = g.playerY;
+  const hit = (o, r) => Math.hypot(o.x - px, o.y - py) < r;
+
+  g.obstacles.forEach(o => { if (hit(o, 25)) return endGame(false); });
+  g.candies = g.candies.filter(o => {
+    if (hit(o, 20)) { g.score += Math.round(10 * g.character.candyMul); return false; }
+    return true;
+  });
+  g.puddles.forEach(o => {
+    if (hit(o, 25) && !g.character.iceProof && g.spinTimer <= 0) {
+      g.spinTimer = 30; g.speed *= 0.5;
+    }
+  });
+  g.fuelCans = g.fuelCans.filter(o => {
+    if (hit(o, 22)) { g.fuel = Math.min(100, g.fuel + 25); return false; }
+    return true;
+  });
+
+  document.getElementById('hud-score').textContent = g.score;
+  document.getElementById('hud-dist').textContent = Math.floor(g.distance);
+  document.getElementById('fuel-fill').style.width = Math.max(0, g.fuel) + '%';
+
+  if (g.fuel <= 0) return endGame(false);
+  if (g.distance >= g.totalDistance) return endGame(true);
+}
+
+function draw() {
+  const g = game;
+  ctx.fillStyle = '#6ab04c'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#4a4a4a'; ctx.fillRect(30, 0, W - 60, H);
+  ctx.fillStyle = '#f39c12';
+  ctx.fillRect(28, 0, 4, H); ctx.fillRect(W - 32, 0, 4, H);
+  ctx.fillStyle = '#fff';
+  for (let y = -40 + g.roadOffset; y < H; y += 40) ctx.fillRect(W/2 - 3, y, 6, 20);
+  ctx.fillStyle = '#ff69b4';
+  const flowerOff = (g.roadOffset * 0.5) % 60;
+  for (let y = -60 + flowerOff; y < H; y += 60) {
+    ctx.beginPath(); ctx.arc(15, y, 3, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(W - 15, y + 30, 3, 0, Math.PI*2); ctx.fill();
+  }
+
+  g.puddles.forEach(o => {
+    ctx.fillStyle = 'rgba(100,180,255,0.7)';
+    ctx.beginPath(); ctx.ellipse(o.x, o.y, 25, 12, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath(); ctx.ellipse(o.x - 5, o.y - 3, 8, 3, 0, 0, Math.PI*2); ctx.fill();
+  });
+
+  g.obstacles.forEach(o => {
+    if (o.type === 'cone') {
+      ctx.fillStyle = '#e67e22';
+      ctx.beginPath(); ctx.moveTo(o.x, o.y - 15); ctx.lineTo(o.x - 10, o.y + 10); ctx.lineTo(o.x + 10, o.y + 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(o.x - 8, o.y - 2, 16, 4);
+    } else if (o.type === 'hole') {
+      ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.ellipse(o.x, o.y, 15, 10, 0, 0, Math.PI*2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#7f8c8d';
+      ctx.beginPath(); ctx.arc(o.x, o.y, 13, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#95a5a6';
+      ctx.beginPath(); ctx.arc(o.x - 3, o.y - 3, 5, 0, Math.PI*2); ctx.fill();
+    }
+  });
+
+  g.candies.forEach(o => {
+    const t = o.type;
+    if (t === 0) {
+      ctx.fillStyle = '#ff1493';
+      ctx.beginPath(); ctx.arc(o.x, o.y, 8, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(o.x, o.y, 4, 0, Math.PI*2); ctx.stroke();
+      ctx.fillStyle = '#8b4513'; ctx.fillRect(o.x - 1, o.y + 6, 2, 8);
+    } else if (t === 1) {
+      ctx.fillStyle = '#5d3317';
+      ctx.beginPath(); ctx.arc(o.x, o.y, 8, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#d4a373';
+      ctx.beginPath(); ctx.arc(o.x - 2, o.y - 2, 3, 0, Math.PI*2); ctx.fill();
+    } else if (t === 2) {
+      ctx.fillStyle = '#ffcc00'; ctx.fillRect(o.x - 8, o.y - 4, 16, 8);
+      ctx.fillStyle = '#e74c3c';
+      ctx.beginPath(); ctx.moveTo(o.x - 8, o.y); ctx.lineTo(o.x - 12, o.y - 4); ctx.lineTo(o.x - 12, o.y + 4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(o.x + 8, o.y); ctx.lineTo(o.x + 12, o.y - 4); ctx.lineTo(o.x + 12, o.y + 4); ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffb6d9';
+      ctx.beginPath(); ctx.arc(o.x, o.y - 3, 7, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#d4a373'; ctx.fillRect(o.x - 6, o.y - 3, 12, 8);
+      ctx.fillStyle = '#e74c3c';
+      ctx.beginPath(); ctx.arc(o.x, o.y - 8, 2, 0, Math.PI*2); ctx.fill();
+    }
+  });
+
+  g.fuelCans.forEach(o => {
+    ctx.fillStyle = '#e74c3c'; ctx.fillRect(o.x - 7, o.y - 9, 14, 18);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('⛽', o.x, o.y + 4);
+  });
+
+  const angle = g.spinTimer > 0 ? g.spinTimer * 0.3 : 0;
+  drawBike(ctx, g.playerX, g.playerY, g.character.colors, 1.3, angle);
+
+  const progH = H - 40;
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(W - 22, 20, 8, progH);
+  const progFill = (g.distance / g.totalDistance) * progH;
+  ctx.fillStyle = '#ff1493'; ctx.fillRect(W - 22, 20 + progH - progFill, 8, progFill);
+  ctx.font = '16px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('🍭', W - 18, 16);
+}
+
+function endGame(won) {
+  game.running = false;
+  window.removeEventListener('keydown', keyDown);
+  window.removeEventListener('keyup', keyUp);
+  document.getElementById('game-ui').classList.add('hidden');
+  if (won) {
+    document.getElementById('victory').classList.remove('hidden');
+    document.getElementById('win-score').textContent = game.score;
+    document.getElementById('win-name').textContent = game.character.name;
+  } else {
+    document.getElementById('gameover').classList.remove('hidden');
+    document.getElementById('final-score').textContent = game.score;
+    document.getElementById('final-dist').textContent = Math.floor(game.distance);
+  }
+}
+</script>
+</body>
+</html>
